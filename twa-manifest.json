@@ -1,0 +1,14 @@
+{
+  "packageId": "com.gladiatoruniverse.ra",
+  "host": "ra-studio-1.ai.studio",
+  "name": "RA",
+  "launcherName": "RA",
+  "display": "standalone",
+  "themeColor": "#D97757",
+  "backgroundColor": "#1C1917",
+  "startUrl": "/",
+  "iconUrl": "https://ra-studio-1.ai.studio/icon-512.png",
+  "maskableIconUrl": "https://ra-studio-1.ai.studio/icon-512.png",
+  "manifestUrl": "https://ra-studio-1.ai.studio/manifest.json",
+  "enableNotifications": false
+}

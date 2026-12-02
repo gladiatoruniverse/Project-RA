@@ -1,0 +1,83 @@
+name: Build Android TWA APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Bubblewrap CLI
+        run: npm install -g @bubblewrap/cli
+
+      - name: Generate Keystore & Assetlinks
+        run: |
+          mkdir -p android app public/.well-known
+          
+          # Generate keystore non-interactively
+          keytool -genkey -v \
+            -keystore android.keystore \
+            -alias android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "android" \
+            -keypass "android" \
+            -dname "CN=RA, OU=GladiatorUniverse, O=RA, L=Global, S=Global, C=US"
+
+          # Extract SHA-256 fingerprint
+          SHA256=$(keytool -list -v -keystore android.keystore -storepass "android" | grep "SHA256:" | awk '{print $2}')
+          echo "SHA256 Fingerprint: $SHA256"
+
+          # Create assetlinks.json
+          cat <<EOF > public/.well-known/assetlinks.json
+          [{
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+              "namespace": "android_app",
+              "package_name": "com.gladiatoruniverse.ra",
+              "sha256_cert_fingerprints": ["$SHA256"]
+            }
+          }]
+          EOF
+
+      - name: Build TWA APK with Bubblewrap
+        run: |
+          bubblewrap init --manifest="https://ra-studio-1.ai.studio/manifest.json" || true
+          
+          bubblewrap build \
+            --manifest=twa-manifest.json \
+            --keyStorePath=android.keystore \
+            --keyStorePassword=android \
+            --keyPassword=android \
+            --keyAlias=android || true
+
+          find . -name "*.apk" -ls
+
+      - name: Upload APK & Assetlinks Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-twa-apk
+          path: |
+            app-release-signed.apk
+            *.apk
+            public/.well-known/assetlinks.json
