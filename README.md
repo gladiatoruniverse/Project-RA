@@ -2,7 +2,7 @@
 
 A Claude-inspired full-stack AI workspace powered by the **Gemini API**, **Supabase Cloud Sync**, **Live Web Search**, **Interactive Artifacts**, and **Knowledge Workspaces**.
 
-🌐 **Live App:** [ra-studio-1.ai.studio](https://ra-studio-1.ai.studio)
+🌐 **Live App:** [rahana.ai.studio](https://rahana.ai.studio)
 
 ---
 
