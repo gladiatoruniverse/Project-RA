@@ -37,7 +37,7 @@ jobs:
             "appName": "RA",
             "webDir": "www",
             "server": {
-              "url": "https://ra-studio-1.ai.studio",
+              "url": "https://rahana.ai.studio",
               "cleartext": false
             }
           }
