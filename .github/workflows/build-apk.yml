@@ -18,19 +18,19 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Java 21
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
-      - name: Create Capacitor Wrapper for Live App
+      - name: Create Capacitor 6 Wrapper & Resolve Kotlin BOM
         run: |
           mkdir -p android-wrapper/www
           echo "<h1>Loading RA...</h1>" > android-wrapper/www/index.html
           cd android-wrapper
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.gladiatoruniverse.ra",
@@ -43,6 +43,12 @@ jobs:
           }
           EOF
           npx cap add android
+          cat << 'EOF' >> android/app/build.gradle
+
+          dependencies {
+              implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
+          }
+          EOF
           npx cap sync android
 
       - name: Build Debug APK
