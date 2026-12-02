@@ -50,6 +50,10 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   const textRef = useRef(text);
   textRef.current = text;
 
+  const baseInputRef = useRef('');
+  const finalTranscriptRef = useRef('');
+  const isListeningRef = useRef(false);
+
   const currentModel = getModelOption(selectedModel);
 
   const toggleVoiceRecording = () => {
@@ -61,15 +65,22 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       return;
     }
 
-    if (isRecording) {
+    if (isListeningRef.current || isRecording) {
+      isListeningRef.current = false;
       if (recognitionRef.current) {
-        recognitionRef.current.stop();
+        try {
+          recognitionRef.current.stop();
+        } catch {}
       }
       setIsRecording(false);
       return;
     }
 
     try {
+      baseInputRef.current = textRef.current;
+      finalTranscriptRef.current = '';
+      isListeningRef.current = true;
+
       const recognition = new SpeechRecognitionAPI();
       recognition.lang = 'en-IN';
       recognition.continuous = false;
@@ -80,25 +91,42 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       };
 
       recognition.onresult = (event: any) => {
-        let transcript = '';
+        let interimTranscript = '';
         for (let i = event.resultIndex; i < event.results.length; ++i) {
-          transcript += event.results[i][0].transcript;
+          const res = event.results[i];
+          if (res.isFinal) {
+            finalTranscriptRef.current = finalTranscriptRef.current
+              ? `${finalTranscriptRef.current} ${res[0].transcript}`
+              : res[0].transcript;
+          } else {
+            interimTranscript += res[0].transcript;
+          }
         }
-        const cleaned = transcript.trim();
-        if (cleaned) {
-          setText((prev) => (prev ? `${prev} ${cleaned}` : cleaned));
-        }
+        const combined = [
+          baseInputRef.current,
+          finalTranscriptRef.current,
+          interimTranscript,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        setText(combined);
       };
 
       recognition.onerror = (err: any) => {
-        console.error('Speech recognition error:', err);
-        setIsRecording(false);
         const errType = err?.error || 'unknown';
+        if (errType === 'aborted' || errType === 'no-speech') {
+          return;
+        }
+
+        console.error('Speech recognition error:', errType, err);
+        isListeningRef.current = false;
+        setIsRecording(false);
         let msg = 'Speech recognition encountered an error.';
         if (errType === 'not-allowed' || errType === 'permission-denied') {
           msg = 'Microphone permission denied. Please allow microphone access in your browser settings.';
-        } else if (errType === 'no-speech') {
-          msg = 'No speech detected. Please try speaking again.';
         } else if (errType === 'network') {
           msg = 'Network error occurred during speech recognition.';
         } else if (errType === 'audio-capture') {
@@ -108,6 +136,16 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       };
 
       recognition.onend = () => {
+        if (isListeningRef.current) {
+          baseInputRef.current = textRef.current;
+          finalTranscriptRef.current = '';
+          try {
+            recognition.start();
+            return;
+          } catch {
+            isListeningRef.current = false;
+          }
+        }
         setIsRecording(false);
       };
 
@@ -115,6 +153,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       recognition.start();
     } catch (err) {
       console.error('Failed to start speech recognition:', err);
+      isListeningRef.current = false;
       setIsRecording(false);
       setSpeechError('Failed to start voice input. Please check microphone permissions.');
     }
