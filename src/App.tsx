@@ -42,7 +42,6 @@ import { MessageItem } from './components/MessageItem';
 import { ChatComposer } from './components/ChatComposer';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthModal } from './components/AuthModal';
-import { AuthGate } from './components/AuthGate';
 import { RaLogo } from './components/RaLogo';
 import type { Artifact } from './utils/artifacts';
 import { extractArtifacts } from './utils/artifacts';
@@ -647,10 +646,6 @@ export default function App() {
         </div>
       </div>
     );
-  }
-
-  if (!user) {
-    return <AuthGate onSuccess={() => {}} />;
   }
 
   return (
