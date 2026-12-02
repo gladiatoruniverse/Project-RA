@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#1c1917"/>
+  <circle cx="256" cy="256" r="140" fill="#d97757" opacity="0.15"/>
+  <text x="256" y="300" font-family="serif" font-size="220" font-weight="500" fill="#d97757" text-anchor="middle">RA</text>
+</svg>
