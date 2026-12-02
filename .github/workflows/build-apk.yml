@@ -24,7 +24,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Create Capacitor 6 Wrapper & Resolve Kotlin BOM
+      - name: Create Capacitor 6 Wrapper & Enable Mic Permission
         run: |
           mkdir -p android-wrapper/www
           echo "<h1>Loading RA...</h1>" > android-wrapper/www/index.html
@@ -49,6 +49,42 @@ jobs:
               implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
           }
           EOF
+
+          # Add RECORD_AUDIO permission to AndroidManifest.xml
+          sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>/' android/app/src/main/AndroidManifest.xml
+
+          # Grant WebView audio capture permission and request runtime permission in MainActivity
+          cat << 'EOF' > android/app/src/main/java/com/gladiatoruniverse/ra/MainActivity.java
+          package com.gladiatoruniverse.ra;
+
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.os.Bundle;
+          import android.webkit.PermissionRequest;
+          import android.webkit.WebChromeClient;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 101);
+                  }
+                  if (this.bridge != null && this.bridge.getWebView() != null) {
+                      this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
+                          @Override
+                          public void onPermissionRequest(final PermissionRequest request) {
+                              runOnUiThread(() -> request.grant(request.getResources()));
+                          }
+                      });
+                  }
+              }
+          }
+          EOF
+
           npx cap sync android
 
       - name: Build Debug APK
