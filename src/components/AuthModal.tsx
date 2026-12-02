@@ -6,11 +6,12 @@ import { RaLogo } from './RaLogo';
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
+  message?: string;
 }
 
 type AuthMode = 'signin' | 'signup';
 
-export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
+export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, message }) => {
   const [mode, setMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -124,7 +125,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 {mode === 'signin' ? 'Sign in to RA' : 'Create your account'}
               </h2>
               <p className="text-xs text-[#666258] dark:text-[#A8A297] mt-0.5">
-                Sync conversations and preferences across devices.
+                {message || 'Sync conversations and preferences across devices.'}
               </p>
             </div>
           </div>

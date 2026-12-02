@@ -42,6 +42,7 @@ import { MessageItem } from './components/MessageItem';
 import { ChatComposer } from './components/ChatComposer';
 import { SettingsModal } from './components/SettingsModal';
 import { AuthModal } from './components/AuthModal';
+import { AuthGate } from './components/AuthGate';
 import { RaLogo } from './components/RaLogo';
 import type { Artifact } from './utils/artifacts';
 import { extractArtifacts } from './utils/artifacts';
@@ -51,6 +52,7 @@ const makeUuid = () => crypto.randomUUID();
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [authOpen, setAuthOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [useWebSearch, setUseWebSearch] = useState(false);
@@ -82,6 +84,7 @@ export default function App() {
     messageId: string;
   } | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const pendingMessageRef = useRef<{ text: string; attachments: Attachment[] } | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomSentinelRef = useRef<HTMLDivElement>(null);
@@ -95,12 +98,25 @@ export default function App() {
 
     (async () => {
       const supabase = await getSupabase();
-      if (!supabase || !active) return;
+      if (!supabase || !active) {
+        setAuthLoading(false);
+        return;
+      }
 
       const loadUserData = async (currentUser: User | null) => {
         if (!active) return;
         setUser(currentUser);
+        setAuthLoading(false);
         if (!currentUser) return;
+
+        setAuthOpen(false);
+        if (pendingMessageRef.current) {
+          const pending = pendingMessageRef.current;
+          pendingMessageRef.current = null;
+          setTimeout(() => {
+            handleSendMessage(pending.text, pending.attachments);
+          }, 150);
+        }
 
         setIsSyncing(true);
         try {
@@ -368,6 +384,13 @@ export default function App() {
             err instanceof Error
               ? err.message
               : 'Something went wrong while contacting Gemini. Please try again.';
+          if (
+            errorText.toLowerCase().includes('authentication') ||
+            errorText.toLowerCase().includes('401') ||
+            errorText.toLowerCase().includes('authorization')
+          ) {
+            setAuthOpen(true);
+          }
           setConversations((prev) =>
             prev.map((c) => {
               if (c.id !== chatId) return c;
@@ -395,6 +418,12 @@ export default function App() {
       const trimmed = text.trim();
       if (!trimmed && attachments.length === 0) return;
       if (isStreaming) return;
+
+      if (!user) {
+        pendingMessageRef.current = { text: trimmed, attachments };
+        setAuthOpen(true);
+        return;
+      }
 
       const userMessage: ChatMessage = {
         id: makeUuid(),
@@ -444,7 +473,7 @@ export default function App() {
         );
       }
     },
-    [activeConversation, isStreaming, runStreamForMessages, selectedModel]
+    [activeConversation, isStreaming, runStreamForMessages, selectedModel, user]
   );
 
   const handleEditResend = useCallback(
@@ -608,6 +637,21 @@ export default function App() {
     setActiveChatId(null);
     setStorageWarning(null);
   }, [conversations, stopGeneration, user]);
+
+  if (authLoading) {
+    return (
+      <div className="flex h-dvh w-full items-center justify-center bg-[#FAF9F6] dark:bg-[#1A1917]">
+        <div className="flex flex-col items-center gap-3">
+          <RaLogo size="md" />
+          <p className="text-xs text-[#666258] dark:text-[#A8A297] animate-pulse">Loading workspace…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthGate onSuccess={() => {}} />;
+  }
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-[#FAF9F6] dark:bg-[#1A1917] text-[#1C1B18] dark:text-[#F2EFE9]">
@@ -805,7 +849,14 @@ export default function App() {
         onClearAllChats={handleClearAllChats}
       />
 
-      <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />
+      <AuthModal
+        isOpen={authOpen}
+        onClose={() => {
+          setAuthOpen(false);
+          pendingMessageRef.current = null;
+        }}
+        message="Sign in or create an account to continue chatting with RA."
+      />
 
       <ProjectModal
         isOpen={projectModalOpen}

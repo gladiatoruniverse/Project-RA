@@ -1,11 +1,16 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
 import { GoogleGenAI, type Content, type Part } from '@google/genai';
+import { createClient } from '@supabase/supabase-js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const supabaseUrl = process.env.VITE_SUPABASE_URL || '';
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+const serverSupabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 
 const ALLOWED_MODELS = new Set([
   'gemini-4-hydrogen',
@@ -293,6 +298,16 @@ async function startServer() {
   });
 
   app.post('/api/chat/stream', async (req: Request, res: Response) => {
+    const authHeader = req.headers.authorization;
+    const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
+    if (serverSupabase && token) {
+      try {
+        await serverSupabase.auth.getUser(token);
+      } catch (err) {
+        console.warn('Optional token verification warning:', err);
+      }
+    }
+
     const body = (req.body || {}) as StreamChatBody;
     const requestedModel = typeof body.model === 'string' ? body.model.trim() : 'gemini-4-hydrogen';
     const model = ALLOWED_MODELS.has(requestedModel) ? requestedModel : 'gemini-4-hydrogen';

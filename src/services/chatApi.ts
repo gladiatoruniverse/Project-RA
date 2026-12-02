@@ -1,4 +1,5 @@
 import type { ChatMessage, ModelId } from '../types/chat';
+import { getSupabase } from '../lib/supabase';
 
 export interface StreamChatOptions {
   model: ModelId;
@@ -27,9 +28,19 @@ export async function streamChatCompletion({
       attachments: m.attachments?.filter((a) => a.data.length > 0),
     }));
 
+  const supabase = await getSupabase();
+  let accessToken: string | undefined = undefined;
+  if (supabase) {
+    const { data } = await supabase.auth.getSession();
+    accessToken = data?.session?.access_token;
+  }
+
   const response = await fetch('/api/chat/stream', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
     body: JSON.stringify({
       model,
       messages: payloadMessages,
